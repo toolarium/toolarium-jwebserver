@@ -5,7 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [ 1.2.9 ] - 2026-04-25
+## [ 1.2.9 ] - 2026-09-21
+### Changed
+- Updated toolarium-common to 1.1.0, toolarium-security to 1.1.7 and BouncyCastle to 1.86.
+- All credentials now handled as `ISecuredSecretValue`; no secrets remain as plain strings.
+
+### Added
+- `--proxySslFallback` option: skip backend on SSL failure instead of falling back to HTTP (default `true`).
+
+### Fixed
+- Path traversal detection checks the raw request path before canonicalization.
+- SSL-only server exits cleanly when SSL initialisation fails and no HTTP port is configured.
+- Shutdown hook registered only once across multiple start/stop cycles.
 
 ## [ 1.2.8 ] - 2026-04-25
 ### Changed

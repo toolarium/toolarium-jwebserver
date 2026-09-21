@@ -42,7 +42,7 @@ public class ColoredStackTraceWriter extends StringWriter {
             styles = colorScheme.errorStyles();
         }
         
-        super.write(colorScheme.apply(str.substring(off, len), styles).toString());
+        super.write(colorScheme.apply(str.substring(off, off + len), styles).toString());
     }
 }
 

@@ -5,8 +5,8 @@
  */
 package com.github.toolarium.jwebserver.util;
 
-import com.github.toolarium.common.security.ISecuredValue;
-import com.github.toolarium.common.security.SecuredValue;
+import com.github.toolarium.common.security.ISecuredSecretValue;
+import com.github.toolarium.common.security.SecuredValueFactory;
 import com.github.toolarium.common.util.PropertyExpander;
 import com.github.toolarium.jwebserver.logger.VerboseLevel;
 import org.slf4j.Logger;
@@ -157,16 +157,16 @@ public final class ConfigurationUtil {
 
     
     /**
-     * Convert secured value
+     * Convert secured secret value
      *
      * @param name the attribute name
      * @param value the value
      * @param defaultValue the default value
      * @return the value
      */
-    public ISecuredValue<String> convert(String name, String value, ISecuredValue<String> defaultValue) {
+    public ISecuredSecretValue convert(String name, char[] value, ISecuredSecretValue defaultValue) {
         try {
-            return new SecuredValue<String>(expand(value));
+            return SecuredValueFactory.getInstance().createSecret(value);
         } catch (Exception e) {
             if (name != null) {
                 LOG.warn("Invalid value [{}] for attribute [{}], keep default value [{}].", value, name, defaultValue);

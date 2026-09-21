@@ -9,9 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.toolarium.common.security.SecuredValueFactory;
 import org.junit.jupiter.api.Test;
 
 
@@ -128,6 +130,33 @@ public class SSLServerConfigurationTest {
     @Test void testEqualsNull() {
         SSLServerConfiguration config = new SSLServerConfiguration();
         assertNotEquals(null, config);
+    }
+
+
+    /**
+     * Test copy constructor propagates keyStorePassword as independent instance (deep copy).
+     */
+    @Test void testCopyConstructorDeepCopiesPassword() {
+        SSLServerConfiguration original = new SSLServerConfiguration();
+        original.setKeyStorePassword(SecuredValueFactory.getInstance().createSecret("changeit".toCharArray()));
+
+        SSLServerConfiguration copy = new SSLServerConfiguration(original);
+
+        assertNotNull(copy.getKeyStorePassword());
+        // deep copy: different instances, not the same reference
+        assertNotSame(original.getKeyStorePassword(), copy.getKeyStorePassword());
+    }
+
+
+    /**
+     * Test copy constructor with null keyStorePassword.
+     */
+    @Test void testCopyConstructorNullPassword() {
+        SSLServerConfiguration original = new SSLServerConfiguration();
+
+        SSLServerConfiguration copy = new SSLServerConfiguration(original);
+
+        assertNull(copy.getKeyStorePassword());
     }
 
 

@@ -9,6 +9,8 @@ import io.undertow.security.idm.Account;
 import io.undertow.security.idm.Credential;
 import io.undertow.security.idm.IdentityManager;
 import io.undertow.security.idm.PasswordCredential;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.Principal;
@@ -40,8 +42,10 @@ public class MemoryIdentityManager implements IdentityManager {
      */
     @Override
     public Account verify(Account account) {
-        // An existing account so for testing assume still valid.
-        return account;
+        if (account != null && users.containsKey(account.getPrincipal().getName())) {
+            return account;
+        }
+        return null;
     }
 
     
@@ -85,8 +89,12 @@ public class MemoryIdentityManager implements IdentityManager {
             }
 
             // use constant-time comparison to prevent timing attacks
-            byte[] passwordBytes = new String(password).getBytes(StandardCharsets.UTF_8);
-            byte[] expectedBytes = new String(expectedPassword).getBytes(StandardCharsets.UTF_8);
+            ByteBuffer bb = StandardCharsets.UTF_8.encode(CharBuffer.wrap(password));
+            byte[] passwordBytes = new byte[bb.remaining()];
+            bb.get(passwordBytes);
+            ByteBuffer eb = StandardCharsets.UTF_8.encode(CharBuffer.wrap(expectedPassword));
+            byte[] expectedBytes = new byte[eb.remaining()];
+            eb.get(expectedBytes);
             return MessageDigest.isEqual(passwordBytes, expectedBytes);
         }
         return false;

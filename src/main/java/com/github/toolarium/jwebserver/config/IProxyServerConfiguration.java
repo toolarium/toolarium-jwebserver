@@ -47,8 +47,17 @@ public interface IProxyServerConfiguration {
     
     /**
      * Get the proxy host names
-     * 
+     *
      * @return the proxy host names
      */
     String[] getProxyHostNames();
+
+
+    /**
+     * Define if a proxy SSL failure should fall back to an unencrypted connection.
+     * Default is true (current behaviour). Set to false to skip the host on SSL failure.
+     *
+     * @return true to fall back to HTTP on SSL failure
+     */
+    boolean proxySslFallback();
 }

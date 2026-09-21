@@ -7,6 +7,7 @@ package com.github.toolarium.jwebserver.auth;
 
 import static io.restassured.RestAssured.given;
 
+import com.github.toolarium.common.security.SecuredValueFactory;
 import com.github.toolarium.jwebserver.AbstractJWebServerTest;
 import com.github.toolarium.jwebserver.config.WebServerConfiguration;
 import io.restassured.RestAssured;
@@ -26,7 +27,7 @@ public class JWebServerBasicAuthTest extends AbstractJWebServerTest {
     @Test void testBasicAuth() {
         WebServerConfiguration configuration = newConfiguration();
         configuration.setHealthPath("/q/health");
-        configuration.setBasicAuthentication("user:password");
+        configuration.setBasicAuthentication(SecuredValueFactory.getInstance().createSecret("user:password".toCharArray()));
         run(configuration);
 
         RestAssured.port = configuration.getPort();

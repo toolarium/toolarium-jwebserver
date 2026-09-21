@@ -5,7 +5,7 @@
  */
 package com.github.toolarium.jwebserver.config;
 
-import com.github.toolarium.common.security.ISecuredValue;
+import com.github.toolarium.common.security.ISecuredSecretValue;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import javax.net.ssl.SSLContext;
@@ -55,7 +55,7 @@ public interface ISSLServerConfiguration {
      * 
      * @return the key store password
      */
-    ISecuredValue<String> getKeyStorePassword();
+    ISecuredSecretValue getKeyStorePassword();
     
     
     /**

@@ -5,8 +5,8 @@
  */
 package com.github.toolarium.jwebserver.config;
 
-import com.github.toolarium.common.security.ISecuredValue;
-import com.github.toolarium.common.security.SecuredValue;
+import com.github.toolarium.common.security.ISecuredSecretValue;
+import com.github.toolarium.common.security.SecuredValueFactory;
 import com.github.toolarium.jwebserver.handler.routing.RoutingHandler;
 import com.github.toolarium.jwebserver.logger.VerboseLevel;
 import com.github.toolarium.jwebserver.util.ConfigurationUtil;
@@ -37,7 +37,7 @@ public class WebServerConfiguration implements IWebServerConfiguration {
     private VerboseLevel verboseLevel;
     private String accessLogFormatString;
     private String accessLogFilePattern;
-    private String basicAuthentication;
+    private ISecuredSecretValue basicAuthentication;
     private String healthPath;
     private int ioThreads;
     private int workerThreads;
@@ -45,7 +45,7 @@ public class WebServerConfiguration implements IWebServerConfiguration {
     private SSLServerConfiguration sslServerConfiguration;
     private ResourceServerConfiguration resourceServerConfiguration;
     private ProxyServerConfiguration proxyServerConfiguration;
-
+    
     
     /**
      * Constructor for WebServerConfiguration
@@ -82,12 +82,21 @@ public class WebServerConfiguration implements IWebServerConfiguration {
         this.verboseLevel = webServerConfiguration.getVerboseLevel();
         this.accessLogFormatString = webServerConfiguration.getAccessLogFormatString();
         this.accessLogFilePattern = webServerConfiguration.getAccessLogFilePattern();
-        this.basicAuthentication = webServerConfiguration.getBasicAuthentication();
+        // Deep-copy the credential into a new ISecuredSecretValue instance rather than sharing the reference.
+        // ISecuredSecretValue stores data in off-heap memory that is zeroed on close()/destroy().
+        // Sharing the same instance between original and copy would cause one side to silently lose
+        // its secret if the other side is closed first.
+        ISecuredSecretValue otherBasicAuth = webServerConfiguration.getBasicAuthentication();
+        if (otherBasicAuth != null) {
+            this.basicAuthentication = otherBasicAuth.useChars(chars -> SecuredValueFactory.getInstance().createSecret(chars));
+        } else {
+            this.basicAuthentication = null;
+        }
         this.healthPath = webServerConfiguration.getHealthPath();
         this.ioThreads = webServerConfiguration.getIoThreads();
         this.workerThreads = webServerConfiguration.getWorkerThreads();
         this.resourcePath = webServerConfiguration.getResourcePath();
-        this.sslServerConfiguration = webServerConfiguration.getSSLServerConfiguration();
+        this.sslServerConfiguration = new SSLServerConfiguration(webServerConfiguration.getSSLServerConfiguration());
         this.resourceServerConfiguration = new ResourceServerConfiguration(webServerConfiguration.getResourceServerConfiguration());
         this.proxyServerConfiguration = new ProxyServerConfiguration(webServerConfiguration.getProxyServerConfiguration());
     }
@@ -275,7 +284,7 @@ public class WebServerConfiguration implements IWebServerConfiguration {
      */
     @Override
     public boolean hasBasicAuthentication() {
-        return basicAuthentication != null && !basicAuthentication.isBlank(); 
+        return basicAuthentication != null;
     }
 
 
@@ -283,24 +292,24 @@ public class WebServerConfiguration implements IWebServerConfiguration {
      * @see com.github.toolarium.jwebserver.config.IWebServerConfiguration#getBasicAuthentication()
      */
     @Override
-    public String getBasicAuthentication() {
+    public ISecuredSecretValue getBasicAuthentication() {
         return basicAuthentication;
     }
-    
-    
+
+
     /**
      * Define if basic authentication is enabled
      *
-     * @param basicAuthentication true if basic authentication is enabled
+     * @param basicAuthentication the basic authentication credential
      * @return the WebServerConfiguration
      */
-    public WebServerConfiguration setBasicAuthentication(String basicAuthentication) {
-        if (basicAuthentication == null || basicAuthentication.isBlank()) {
+    public WebServerConfiguration setBasicAuthentication(ISecuredSecretValue basicAuthentication) {
+        if (basicAuthentication == null) {
             LOG.debug("Disable basicAuthentication.");
-        } else { 
+        } else {
             LOG.debug("Enable basicAuthentication.");
         }
-            
+
         this.basicAuthentication = basicAuthentication;
         return this;
     }
@@ -455,7 +464,7 @@ public class WebServerConfiguration implements IWebServerConfiguration {
         return proxyServerConfiguration != null && proxyServerConfiguration.getProxyHostNames() != null && proxyServerConfiguration.getProxyHostNames().length > 0 && !proxyServerConfiguration.getProxyHostNames()[0].isBlank();
     }
 
-    
+
     /**
      * Validate the port range
      *
@@ -520,6 +529,7 @@ public class WebServerConfiguration implements IWebServerConfiguration {
         proxyServerConfiguration.setMaxRequestTime(readProperty(properties, "maxRequestTime", proxyServerConfiguration.getMaxRequestTime(), true));
         proxyServerConfiguration.setConnectionsPerThread(readProperty(properties, "connectionsPerThread", proxyServerConfiguration.getConnectionsPerThread(), true));
         proxyServerConfiguration.setProxyHostNames(readProperty(properties, "proxy", ConfigurationUtil.getInstance().formatArrayAsString(proxyServerConfiguration.getProxyHostNames()), true));
+        proxyServerConfiguration.setProxySslFallback(readProperty(properties, "proxySslFallback", proxyServerConfiguration.proxySslFallback(), true));
         return this;
     }
 
@@ -529,12 +539,16 @@ public class WebServerConfiguration implements IWebServerConfiguration {
      */
     @Override
     public String toString() {
+        String maskedAuth = "null";
+        if (basicAuthentication != null) {
+            maskedAuth = "***";
+        }
         return "WebServerConfiguration [webserverName=" + webserverName + ", hostname=" + hostname + ", port=" + port + ", securePort=" + securePort
                 + ", verboseLevel=" + verboseLevel + ", accessLogFormatString=" + accessLogFormatString
-                + ", accessLogFilePattern=" + accessLogFilePattern + ", basicAuthentication=" + basicAuthentication
+                + ", accessLogFilePattern=" + accessLogFilePattern + ", basicAuthentication=" + maskedAuth
                 + ", healthPath=" + healthPath + ", ioThreads=" + ioThreads + ", workerThreads=" + workerThreads
                 + ", resourcePath=" + resourcePath + ", resourceServerConfiguration=" + resourceServerConfiguration
-                + ", proxyServerConfiguration=" + proxyServerConfiguration + "]";
+                + ", proxyServerConfiguration=" + proxyServerConfiguration;
     }
 
 
@@ -681,7 +695,7 @@ public class WebServerConfiguration implements IWebServerConfiguration {
 
 
     /**
-     * Read secured value property
+     * Read secured secret value property
      *
      * @param properties the properties
      * @param name the name
@@ -689,17 +703,16 @@ public class WebServerConfiguration implements IWebServerConfiguration {
      * @param allowEmptyValue true to allow empty values otherwise in case of an empty value the default value will be taken
      * @return the result
      */
-    private ISecuredValue<String> readProperty(Properties properties, String name, ISecuredValue<String> defaultValue, boolean allowEmptyValue) {
-        String result = readProperty(properties, name, "" + defaultValue, allowEmptyValue);
-        if ((result == null || result.isBlank())) {
+    private ISecuredSecretValue readProperty(Properties properties, String name, ISecuredSecretValue defaultValue, boolean allowEmptyValue) {
+        String result = readRawProperty(properties, name, (String) null, allowEmptyValue);
+        if (result == null || result.isBlank()) {
             if (allowEmptyValue) {
                 return null;
             } else {
                 return defaultValue;
             }
         }
-        
-        return ConfigurationUtil.getInstance().convert(name, result, defaultValue);
+        return SecuredValueFactory.getInstance().createSecret(result.toCharArray());
     }
 
 
@@ -734,7 +747,7 @@ public class WebServerConfiguration implements IWebServerConfiguration {
 
 
     /**
-     * Read a raw secured value property without environment variable expansion (for credential values)
+     * Read a raw secured secret value property without environment variable expansion (for credential values)
      *
      * @param properties the properties
      * @param name the name
@@ -742,8 +755,8 @@ public class WebServerConfiguration implements IWebServerConfiguration {
      * @param allowEmptyValue true to allow empty values otherwise in case of an empty value the default value will be taken
      * @return the result
      */
-    private ISecuredValue<String> readRawProperty(Properties properties, String name, ISecuredValue<String> defaultValue, boolean allowEmptyValue) {
-        String result = readRawProperty(properties, name, "" + defaultValue, allowEmptyValue);
+    private ISecuredSecretValue readRawProperty(Properties properties, String name, ISecuredSecretValue defaultValue, boolean allowEmptyValue) {
+        String result = readRawProperty(properties, name, (String) null, allowEmptyValue);
         if (result == null || result.isBlank()) {
             if (allowEmptyValue) {
                 return null;
@@ -751,7 +764,6 @@ public class WebServerConfiguration implements IWebServerConfiguration {
                 return defaultValue;
             }
         }
-
-        return new SecuredValue<String>(result);
+        return SecuredValueFactory.getInstance().createSecret(result.toCharArray());
     }
 }

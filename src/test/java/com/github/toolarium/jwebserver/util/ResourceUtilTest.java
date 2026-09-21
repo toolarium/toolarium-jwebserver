@@ -94,6 +94,16 @@ public class ResourceUtilTest {
 
 
     /**
+     * Test canonicalize clamps a path that attempts to escape above root.
+     */
+    @Test void testCanonicalizePathAboveRoot() {
+        // "/a/../.." attempts to go one level above root; should be clamped to "/"
+        String result = ResourceUtil.getInstance().canonicalize("/a/../..");
+        assertEquals("/", result);
+    }
+
+
+    /**
      * Test toString with null resource returns empty string.
      */
     @Test void testToStringNullResource() {

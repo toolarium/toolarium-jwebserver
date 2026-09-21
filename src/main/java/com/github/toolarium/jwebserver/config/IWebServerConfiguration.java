@@ -5,12 +5,13 @@
  */
 package com.github.toolarium.jwebserver.config;
 
+import com.github.toolarium.common.security.ISecuredSecretValue;
 import com.github.toolarium.jwebserver.logger.VerboseLevel;
 
 
 /**
  * Defines the webserver configuration interface
- * 
+ *
  * @author patrick
  */
 public interface IWebServerConfiguration {
@@ -80,8 +81,7 @@ public interface IWebServerConfiguration {
      * <li><b>%T</b> - Time taken to process the request, in seconds
      * <li><b>%I</b> - current Request thread name (can compare later with stacktraces)
      * </ul>
-     * </p>
-     * 
+     *
      * <p>
      * In addition, the caller can specify one of the following aliases for commonly utilized patterns:
      * </p>
@@ -91,8 +91,7 @@ public interface IWebServerConfiguration {
      * <li><b>commonobf</b> - <code>%o %l %u %t "%r" %s %b</code>
      * <li><b>combinedobf</b> - <code>%o %l %u %t "%r" %s %b "%{i,Referer}" "%{i,User-Agent}"</code>
      * </ul>
-     * </p>
-     * 
+     *
      * <p>
      * There is also support to write information from the cookie, incoming header, or the session<br>
      * It is modeled after the apache syntax:
@@ -135,7 +134,7 @@ public interface IWebServerConfiguration {
      *
      * @return the basic authentication
      */
-    String getBasicAuthentication();
+    ISecuredSecretValue getBasicAuthentication();
 
     
     /**

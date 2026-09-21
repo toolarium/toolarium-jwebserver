@@ -5,6 +5,7 @@
  */
 package com.github.toolarium.jwebserver.handler.auth;
 
+import com.github.toolarium.common.security.ISecuredSecretValue;
 import com.github.toolarium.jwebserver.config.IWebServerConfiguration;
 import io.undertow.security.api.AuthenticationMechanism;
 import io.undertow.security.api.AuthenticationMode;
@@ -46,12 +47,24 @@ public final class BasicAuthenticationHttpHandler {
      */
     public static HttpHandler addHandler(final IWebServerConfiguration webServerConfiguration, final HttpHandler handlerToWrap) {
         final Map<String, char[]> users = new HashMap<>(1);
-        String basicAuth = webServerConfiguration.getBasicAuthentication();
-        if (webServerConfiguration.hasBasicAuthentication() && basicAuth != null && !basicAuth.isBlank()) {
-            int idx = basicAuth.indexOf(':');
-            if (idx > 0) {
-                users.put(basicAuth.substring(0, idx).trim(), basicAuth.substring(idx + 1).trim().toCharArray());
-            }
+        ISecuredSecretValue basicAuth = webServerConfiguration.getBasicAuthentication();
+        if (webServerConfiguration.hasBasicAuthentication() && basicAuth != null) {
+            basicAuth.useChars(chars -> {
+                int idx = -1;
+                for (int i = 0; i < chars.length; i++) {
+                    if (chars[i] == ':') {
+                        idx = i;
+                        break;
+                    }
+                }
+                if (idx > 0) {
+                    String user = new String(chars, 0, idx).trim();
+                    char[] pass = new char[chars.length - idx - 1];
+                    System.arraycopy(chars, idx + 1, pass, 0, pass.length);
+                    users.put(user, pass);
+                }
+                return null;
+            });
         }
         
         return addHandler(webServerConfiguration, handlerToWrap, "", new MemoryIdentityManager(users));
@@ -72,9 +85,8 @@ public final class BasicAuthenticationHttpHandler {
                                          final String realmName,
                                          final IdentityManager identityManager) {
         HttpHandler handler = handlerToWrap;
-        
-        String basicAuth = webServerConfiguration.getBasicAuthentication();
-        if (webServerConfiguration.hasBasicAuthentication() && basicAuth != null && !basicAuth.isBlank()) {
+
+        if (webServerConfiguration.hasBasicAuthentication()) {
             handler = new AuthenticationCallHandler(handler);
             handler = new AuthenticationConstraintHandler(handler);
             final List<AuthenticationMechanism> mechanisms = Collections.<AuthenticationMechanism>singletonList(new BasicAuthenticationMechanism(realmName));

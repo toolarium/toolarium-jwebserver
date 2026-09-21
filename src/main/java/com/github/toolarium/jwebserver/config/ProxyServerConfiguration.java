@@ -28,6 +28,7 @@ public class ProxyServerConfiguration implements IProxyServerConfiguration, Seri
     private int maxRequestTime;
     private int connectionsPerThread;
     private String[] proxyHostNameList;
+    private boolean proxySslFallback;
     
 
     /**
@@ -39,6 +40,7 @@ public class ProxyServerConfiguration implements IProxyServerConfiguration, Seri
         this.maxRequestTime = 30000;
         this.connectionsPerThread = 20;
         this.proxyHostNameList = null;
+        this.proxySslFallback = true;
     }
 
 
@@ -53,6 +55,7 @@ public class ProxyServerConfiguration implements IProxyServerConfiguration, Seri
         this.maxRequestTime = proxyServerConfiguration.getMaxRequestTime();
         this.connectionsPerThread = proxyServerConfiguration.getConnectionsPerThread();
         this.proxyHostNameList = proxyServerConfiguration.getProxyHostNames();
+        this.proxySslFallback = proxyServerConfiguration.proxySslFallback();
     }
 
     
@@ -166,6 +169,30 @@ public class ProxyServerConfiguration implements IProxyServerConfiguration, Seri
 
     
     /**
+     * @see com.github.toolarium.jwebserver.config.IProxyServerConfiguration#proxySslFallback()
+     */
+    @Override
+    public boolean proxySslFallback() {
+        return proxySslFallback;
+    }
+
+
+    /**
+     * Set whether a proxy SSL failure should fall back to an unencrypted connection
+     *
+     * @param proxySslFallback true to fall back to HTTP on SSL failure
+     * @return this instance
+     */
+    public ProxyServerConfiguration setProxySslFallback(Boolean proxySslFallback) {
+        if (proxySslFallback != null) {
+            LOG.debug("Set proxySslFallback: [" + proxySslFallback + END_VALUE);
+            this.proxySslFallback = proxySslFallback;
+        }
+        return this;
+    }
+
+
+    /**
      * Set the proxy host names
      *
      * @param proxyHostNameList the proxy host names
@@ -205,7 +232,7 @@ public class ProxyServerConfiguration implements IProxyServerConfiguration, Seri
         final int prime = 31;
         int result = 1;
         result = prime * result + Arrays.hashCode(proxyHostNameList);
-        result = prime * result + Objects.hash(connectionsPerThread, maxRequestTime, reuseXForwarded, rewriteHostHeader);
+        result = prime * result + Objects.hash(connectionsPerThread, maxRequestTime, reuseXForwarded, rewriteHostHeader, proxySslFallback);
         return result;
     }
 
@@ -230,7 +257,7 @@ public class ProxyServerConfiguration implements IProxyServerConfiguration, Seri
         ProxyServerConfiguration other = (ProxyServerConfiguration) obj;
         return connectionsPerThread == other.connectionsPerThread && maxRequestTime == other.maxRequestTime
                 && Arrays.equals(proxyHostNameList, other.proxyHostNameList) && reuseXForwarded == other.reuseXForwarded
-                && rewriteHostHeader == other.rewriteHostHeader;
+                && rewriteHostHeader == other.rewriteHostHeader && proxySslFallback == other.proxySslFallback;
     }
 
 
@@ -241,6 +268,7 @@ public class ProxyServerConfiguration implements IProxyServerConfiguration, Seri
     public String toString() {
         return "ProxyServerConfiguration [rewriteHostHeader=" + rewriteHostHeader + ", reuseXForwarded="
                 + reuseXForwarded + ", maxRequestTime=" + maxRequestTime + ", connectionsPerThread="
-                + connectionsPerThread + ", proxyHostNameList=" + Arrays.toString(proxyHostNameList) + "]";
+                + connectionsPerThread + ", proxyHostNameList=" + Arrays.toString(proxyHostNameList)
+                + ", proxySslFallback=" + proxySslFallback + "]";
     }
 }

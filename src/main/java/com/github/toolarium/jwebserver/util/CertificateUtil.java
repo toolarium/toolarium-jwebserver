@@ -5,8 +5,8 @@
  */
 package com.github.toolarium.jwebserver.util;
 
-import com.github.toolarium.common.security.ISecuredValue;
-import com.github.toolarium.common.security.SecuredValue;
+import com.github.toolarium.common.security.ISecuredSecretValue;
+import com.github.toolarium.common.security.SecuredValueFactory;
 import com.github.toolarium.common.util.ClassInstanceUtil;
 import com.github.toolarium.security.certificate.CertificateUtilFactory;
 import com.github.toolarium.security.certificate.dto.CertificateStore;
@@ -70,11 +70,11 @@ public final class CertificateUtil {
      * @throws IOException In case a file can't be accessed
      * @throws GeneralSecurityException In case a self-signbed certificate can't be created
      */
-    public ISecurityManagerProvider getSecurityManagerProvider(String trustKeyStoreFilename, 
-                                                               String keyStoreFilename, 
+    public ISecurityManagerProvider getSecurityManagerProvider(String trustKeyStoreFilename,
+                                                               String keyStoreFilename,
                                                                String keyStoreType,
                                                                String keyStoreAlias,
-                                                               ISecuredValue<String> keyStorePassword) throws GeneralSecurityException, IOException {
+                                                               ISecuredSecretValue keyStorePassword) throws GeneralSecurityException, IOException {
         ISecurityManagerProvider securityManagerProvider = null;
         KeyStore trustManagerKeyStore = null;
         if (trustKeyStoreFilename != null && !trustKeyStoreFilename.isBlank()) {
@@ -102,18 +102,18 @@ public final class CertificateUtil {
             }
             
             // create self signed certificate
-            ISecuredValue<String> pw = keyStorePassword;
+            ISecuredSecretValue pw = keyStorePassword;
             if (pw == null) {
-                pw = new SecuredValue<String>("changeit");
+                pw = SecuredValueFactory.getInstance().createSecret("changeit".toCharArray());
             }
-            
+
             String certificateStoreAlias = "toolarium";
             if (keyStoreAlias != null) {
                 certificateStoreAlias = keyStoreAlias;
             }
-            
+
             CertificateStore certificateStore = CertificateUtilFactory.getInstance().getGenerator().createCreateCertificate(certificateStoreAlias);
-            final KeyStore keyManagerStore = certificateStore.toKeyStore(certificateStoreAlias, keyStorePassword.getValue());
+            final KeyStore keyManagerStore = certificateStore.toKeyStore(certificateStoreAlias, pw);
             X509Certificate selfSignedCertificate = (X509Certificate)keyManagerStore.getCertificate(certificateStoreAlias);
             
             KeyStoreUtil.getInstance().addCertificateToKeystore(trustManagerKeyStore, certificateStoreAlias, new X509Certificate[] {selfSignedCertificate});
@@ -136,8 +136,12 @@ public final class CertificateUtil {
         SSLContext sslContext = SSLContext.getInstance("TLS");
         
         if (trustAnyCertificate) {
-            sslContext.init(securityManagerProvider.getKeyManagers(), KeyStoreUtil.getInstance().getTrustAllCertificateManager(), SecureRandom.getInstanceStrong());
-        } else { 
+            // getTrustAllCertificateManager() is deprecated as insecure; suppressed intentionally since
+            // trust-any-certificate mode is an explicit opt-in that already logs a security warning.
+            @SuppressWarnings("deprecation")
+            javax.net.ssl.TrustManager[] trustAll = KeyStoreUtil.getInstance().getTrustAllCertificateManager();
+            sslContext.init(securityManagerProvider.getKeyManagers(), trustAll, SecureRandom.getInstanceStrong());
+        } else {
             sslContext.init(securityManagerProvider.getKeyManagers(), securityManagerProvider.getTrustManagers(), SecureRandom.getInstanceStrong());
         }
         

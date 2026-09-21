@@ -64,11 +64,11 @@ public class ClassPathResourceManager extends io.undertow.server.handlers.resour
     @Override
     public Resource getResource(String path) throws IOException {
         // canonicalize path to prevent traversal via encoded sequences
-        String canonicalPath = ResourceUtil.getInstance().canonicalize(path);
-        if (canonicalPath.contains("..")) {
+        if (path != null && path.contains("..")) {
             LOG.warn("Blocked path traversal attempt: [" + path + "]");
             return null;
         }
+        String canonicalPath = ResourceUtil.getInstance().canonicalize(path);
 
         Resource resource = super.getResource(canonicalPath);
 

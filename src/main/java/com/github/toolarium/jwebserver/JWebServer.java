@@ -6,6 +6,8 @@
 
 package com.github.toolarium.jwebserver;
 
+import com.github.toolarium.common.security.ISecuredSecretValue;
+import com.github.toolarium.common.security.SecuredValueFactory;
 import com.github.toolarium.jwebserver.config.IWebServerConfiguration;
 import com.github.toolarium.jwebserver.config.WebServerConfiguration;
 import com.github.toolarium.jwebserver.handler.health.HealthHttpHandler;
@@ -18,7 +20,6 @@ import com.github.toolarium.jwebserver.util.ConfigurationUtil;
 import io.undertow.Handlers;
 import io.undertow.Undertow;
 import io.undertow.UndertowOptions;
-import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 import org.fusesource.jansi.AnsiConsole;
 import org.slf4j.Logger;
@@ -83,6 +84,8 @@ public class JWebServer implements Runnable {
     private Integer maxRequestTime;
     @Option(names = { "--connectionsPerThread" }, paramLabel = "connectionsPerThread", description = "Defines the connections per thread, default 20.")
     private Integer connectionsPerThread;
+    @Option(names = { "--proxySslFallback" }, paramLabel = "proxySslFallback", description = "Fall back to unencrypted connection when proxy SSL init fails, default true.")
+    private Boolean proxySslFallback;
     
     @Option(names = { "--verbose" }, paramLabel = "verboseLevel", defaultValue = "INFO", description = "Specify the verbose level: (${COMPLETION-CANDIDATES}), by default INFO.")
     private VerboseLevel verboseLevel;
@@ -95,6 +98,7 @@ public class JWebServer implements Runnable {
     private LifecycleLogger lifecycleLogger;
     private transient Undertow server;
     private boolean hasError;
+    private Thread shutdownHook;
     
 
     /**
@@ -105,6 +109,7 @@ public class JWebServer implements Runnable {
         lifecycleLogger = new LifecycleLogger();
         server = null;
         hasError = false;
+        shutdownHook = null;
     }
 
 
@@ -150,7 +155,8 @@ public class JWebServer implements Runnable {
                     //.setReuseXForwarded(reuseXForwarded)
                     .setMaxRequestTime(maxRequestTime)
                     .setConnectionsPerThread(connectionsPerThread)
-                    .setProxyHostNames(proxyHostNameList);
+                    .setProxyHostNames(proxyHostNameList)
+                    .setProxySslFallback(proxySslFallback);
 
             setConfiguration(webServerConfiguration);
         }
@@ -174,18 +180,27 @@ public class JWebServer implements Runnable {
      * avoiding exposure of secrets in process listings.
      *
      * @param value the credential value or env: reference
-     * @return the resolved credential value
+     * @return the resolved credential as a secured secret value
      */
-    private String resolveCredential(String value) {
-        if (value != null && value.startsWith("env:")) {
-            String envVar = value.substring(4);
-            String resolved = System.getenv(envVar);
-            if (resolved == null) {
-                LOG.warn("Environment variable [{}] is not set.", envVar);
-            }
-            return resolved;
+    private ISecuredSecretValue resolveCredential(String value) {
+        if (value == null) {
+            return null;
         }
-        return value;
+        if (value.startsWith("env:")) {
+            String envVar = value.substring(4);
+            String envValue = System.getenv(envVar);
+            if (envValue == null) {
+                LOG.warn("Environment variable [{}] is not set.", envVar);
+                return null;
+            }
+            char[] chars = envValue.toCharArray();
+            try {
+                return SecuredValueFactory.getInstance().createSecret(chars);
+            } finally {
+                java.util.Arrays.fill(chars, '\0');
+            }
+        }
+        return SecuredValueFactory.getInstance().createSecret(value.toCharArray());
     }
 
 
@@ -249,6 +264,18 @@ public class JWebServer implements Runnable {
         if (isRunning()) {
             server.stop();
             server = null;
+            // Deregister the shutdown hook after an explicit stop so it does not fire
+            // a second time at JVM exit (which would log a spurious "already stopped" warning).
+            // removeShutdownHook throws IllegalStateException when the JVM is already shutting
+            // down (i.e. stop() was called from within the hook itself), which is safe to ignore.
+            if (shutdownHook != null) {
+                try {
+                    Runtime.getRuntime().removeShutdownHook(shutdownHook);
+                } catch (IllegalStateException e) {
+                    // called from within the shutdown hook — removal is neither possible nor needed
+                }
+                shutdownHook = null;
+            }
         } else {
             LOG.warn("Server is already stopped.");
         }
@@ -313,7 +340,6 @@ public class JWebServer implements Runnable {
             if (webServerConfiguration.getSecurePort() != null) {
                 try {
                     SSLContext sslContext = webServerConfiguration.getSSLServerConfiguration().getSSLContext();
-                    HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.getSocketFactory());
                     builder.addHttpsListener(webServerConfiguration.getSecurePort(), webServerConfiguration.getHostname(), sslContext, AccessLogHttpHandler.addHandler(webServerConfiguration, routingHandler));
                 } catch (Exception e) {
                     hasError = true;
@@ -321,6 +347,9 @@ public class JWebServer implements Runnable {
                         lifecycleLogger.printServerStartup(webServerConfiguration, null);
                     }
                     LOG.warn("Could not get SSL context [{}] on port [{}]\n{}", webServerConfiguration.getHostname(), webServerConfiguration.getSecurePort(), lifecycleLogger.preapreThrowable(e));
+                    if (webServerConfiguration.getPort() == null) {
+                        return;
+                    }
                 }
             }
             
@@ -330,11 +359,14 @@ public class JWebServer implements Runnable {
             server = builder.build();
             server.start();
 
-            // register shutdown hook for graceful shutdown on SIGTERM/SIGINT
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                LOG.info("Shutdown signal received, stopping server...");
-                stop();
-            }, "jwebserver-shutdown"));
+            // register shutdown hook for graceful shutdown on SIGTERM/SIGINT (only once)
+            if (shutdownHook == null) {
+                shutdownHook = new Thread(() -> {
+                    LOG.info("Shutdown signal received, stopping server...");
+                    stop();
+                }, "jwebserver-shutdown");
+                Runtime.getRuntime().addShutdownHook(shutdownHook);
+            }
 
             if (!VerboseLevel.NONE.equals(verboseLevel)) {
                 lifecycleLogger.printServerStartup(webServerConfiguration, server.getListenerInfo());

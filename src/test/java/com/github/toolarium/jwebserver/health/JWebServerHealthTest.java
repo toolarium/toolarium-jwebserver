@@ -10,6 +10,7 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.toolarium.common.security.SecuredValueFactory;
 import com.github.toolarium.jwebserver.AbstractJWebServerTest;
 import com.github.toolarium.jwebserver.config.WebServerConfiguration;
 import io.restassured.RestAssured;
@@ -51,8 +52,31 @@ public class JWebServerHealthTest extends AbstractJWebServerTest {
 
         WebServerConfiguration newConfiguration = newConfiguration();
         newConfiguration.setHealthPath(null);
-        
+
         run(newConfiguration);
         assertFalse(newConfiguration.hasHealthCheck());
+    }
+
+
+    /**
+     * Test health endpoint is protected when basic authentication is enabled.
+     */
+    @Test void testHealthProtectedByBasicAuth() {
+        WebServerConfiguration configuration = newConfiguration();
+        configuration.setHealthPath("/q/health");
+        configuration.setBasicAuthentication(SecuredValueFactory.getInstance().createSecret("user:secret".toCharArray()));
+        run(configuration);
+
+        assertTrue(configuration.hasHealthCheck());
+        RestAssured.port = configuration.getPort();
+
+        // without credentials: 401
+        given().when().get(configuration.getHealthPath()).then().statusCode(401);
+
+        // with correct credentials: 200
+        given().auth().basic("user", "secret").when().get(configuration.getHealthPath()).then().statusCode(200);
+
+        // with wrong credentials: 401
+        given().auth().basic("user", "wrong").when().get(configuration.getHealthPath()).then().statusCode(401);
     }
 }

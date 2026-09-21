@@ -9,6 +9,7 @@ import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.toolarium.common.security.SecuredValueFactory;
 import com.github.toolarium.jwebserver.AbstractJWebServerTest;
 import com.github.toolarium.jwebserver.JWebServer;
 import com.github.toolarium.jwebserver.config.WebServerConfiguration;
@@ -66,7 +67,7 @@ public class JWebServerCredentialResolutionTest extends AbstractJWebServerTest {
      */
     @Test void testPlainBasicAuthStillWorks() {
         WebServerConfiguration configuration = newConfiguration();
-        configuration.setBasicAuthentication("testuser:testpass");
+        configuration.setBasicAuthentication(SecuredValueFactory.getInstance().createSecret("testuser:testpass".toCharArray()));
         run(configuration);
 
         RestAssured.port = configuration.getPort();
@@ -80,7 +81,7 @@ public class JWebServerCredentialResolutionTest extends AbstractJWebServerTest {
      */
     @Test void testWrongCredentialsRejected() {
         WebServerConfiguration configuration = newConfiguration();
-        configuration.setBasicAuthentication("testuser:testpass");
+        configuration.setBasicAuthentication(SecuredValueFactory.getInstance().createSecret("testuser:testpass".toCharArray()));
         run(configuration);
 
         RestAssured.port = configuration.getPort();
@@ -96,10 +97,10 @@ public class JWebServerCredentialResolutionTest extends AbstractJWebServerTest {
         WebServerConfiguration configuration = new WebServerConfiguration();
         assertFalse(configuration.hasBasicAuthentication());
 
-        configuration.setBasicAuthentication("user:pass");
+        configuration.setBasicAuthentication(SecuredValueFactory.getInstance().createSecret("user:pass".toCharArray()));
         assertTrue(configuration.hasBasicAuthentication());
 
-        configuration.setBasicAuthentication("");
+        configuration.setBasicAuthentication(null);
         assertFalse(configuration.hasBasicAuthentication());
 
         configuration.setBasicAuthentication(null);

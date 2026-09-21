@@ -47,6 +47,7 @@ public final class ProxyHandler {
                 .setConnectionsPerThread(configuration.getConnectionsPerThread()); // TODO: timeToLive .setTtl(timeToLive)
 
         String[] hostNames = configuration.getProxyHostNames();
+        int addedHostCount = 0;
         if (hostNames != null && hostNames.length > 0) {
             for (String hostName : hostNames) {
                 if (hostName != null && !hostName.isBlank()) {
@@ -66,21 +67,32 @@ public final class ProxyHandler {
                             try {
                                 sslContext = webServerConfiguration.getSSLServerConfiguration().getSSLContext();
                             } catch (Exception e) {
-                                loadBalancer.addHost(uri);
-                                LOG.warn("Could not initialize the SSL context for [{}], falling back to unencrypted connection: {}", hostName, e.getMessage(), e);
-                            } 
+                                if (configuration.proxySslFallback()) {
+                                    loadBalancer.addHost(uri);
+                                    addedHostCount++;
+                                    LOG.warn("Could not initialize the SSL context for [{}], falling back to unencrypted connection: {}", hostName, e.getMessage(), e);
+                                } else {
+                                    LOG.warn("Could not initialize the SSL context for [{}], skipping host: {}", hostName, e.getMessage(), e);
+                                    continue;
+                                }
+                            }
                         }
-                        
+
                         if (sslContext != null) {
                             loadBalancer.addHost(uri, null, new UndertowXnioSsl(Xnio.getInstance(), OptionMap.EMPTY, sslContext), OptionMap.create(UndertowOptions.ENABLE_HTTP2, true));
-                        } else {
+                            addedHostCount++;
+                        } else if (sslContext == null && !"https".equalsIgnoreCase(uri.getScheme())) {
                             loadBalancer.addHost(uri);
+                            addedHostCount++;
                         }
                     } catch (URISyntaxException e) {
                         LOG.warn("Could not parse uri: {}", hostName);
                     }
                 }
             }
+        }
+        if (addedHostCount == 0) {
+            LOG.warn("Proxy mode is active but no valid backend host was registered. All proxied requests will return 503.");
         }
         
         return io.undertow.server.handlers.proxy.ProxyHandler.builder()

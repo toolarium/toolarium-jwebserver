@@ -5,7 +5,8 @@
  */
 package com.github.toolarium.jwebserver.config;
 
-import com.github.toolarium.common.security.ISecuredValue;
+import com.github.toolarium.common.security.ISecuredSecretValue;
+import com.github.toolarium.common.security.SecuredValueFactory;
 import com.github.toolarium.jwebserver.util.CertificateUtil;
 import com.github.toolarium.security.keystore.ISecurityManagerProvider;
 import java.io.IOException;
@@ -31,7 +32,7 @@ public class SSLServerConfiguration implements ISSLServerConfiguration, Serializ
     private String trustKeyStoreFile;
     private String keyStoreFile;
     private String keyStoreAlias;
-    private ISecuredValue<String> keyStorePassword;
+    private ISecuredSecretValue keyStorePassword;
     private String keysStoreType;
     private ISecurityManagerProvider securityManagerProvider;
     private SSLContext sslContext = null;
@@ -49,6 +50,32 @@ public class SSLServerConfiguration implements ISSLServerConfiguration, Serializ
         keysStoreType = "PKCS12";
         securityManagerProvider = null;
         sslContext = null;
+    }
+
+
+    /**
+     * Copy constructor for SSLServerConfiguration
+     *
+     * @param other the instance to copy
+     */
+    public SSLServerConfiguration(ISSLServerConfiguration other) {
+        this.trustAnyCertificate = other.trustAnyCertificate();
+        this.trustKeyStoreFile = other.getTrustKeyStoreFile();
+        this.keyStoreFile = other.getKeyStoreFile();
+        this.keyStoreAlias = other.getKeyStoreAlias();
+        this.keysStoreType = other.getKeyStoreType();
+        this.securityManagerProvider = null;
+        this.sslContext = null;
+        // Deep-copy the password into a new ISecuredSecretValue instance rather than sharing the reference.
+        // ISecuredSecretValue stores data in off-heap memory that is zeroed on close()/destroy().
+        // Sharing the same instance between original and copy would cause one side to silently lose
+        // its secret if the other side is closed first.
+        ISecuredSecretValue otherPw = other.getKeyStorePassword();
+        if (otherPw != null) {
+            this.keyStorePassword = otherPw.useChars(chars -> SecuredValueFactory.getInstance().createSecret(chars));
+        } else {
+            this.keyStorePassword = null;
+        }
     }
     
 
@@ -159,20 +186,20 @@ public class SSLServerConfiguration implements ISSLServerConfiguration, Serializ
      * @see com.github.toolarium.jwebserver.config.ISSLServerConfiguration#getKeyStorePassword()
      */
     @Override
-    public ISecuredValue<String> getKeyStorePassword() {
+    public ISecuredSecretValue getKeyStorePassword() {
         return keyStorePassword;
     }
 
-    
+
     /**
      * Set the key store password
      *
      * @param keyStorePassword the key store password
      * @return this instance
      */
-    public SSLServerConfiguration setKeyStorePassword(ISecuredValue<String> keyStorePassword) {
+    public SSLServerConfiguration setKeyStorePassword(ISecuredSecretValue keyStorePassword) {
         if (keyStorePassword != null) {
-            LOG.debug("Set keyStorePassword: [" + keyStorePassword + END_VALUE);            
+            LOG.debug("Set keyStorePassword: [" + keyStorePassword + END_VALUE);
             this.keyStorePassword = keyStorePassword;
         }
         
@@ -224,7 +251,7 @@ public class SSLServerConfiguration implements ISSLServerConfiguration, Serializ
      * @throws IOException In case a file can't be accessed
      * @throws GeneralSecurityException In case a self-signbed certificate can't be created
      */
-    public ISecurityManagerProvider getSecurityManagerProvider() throws GeneralSecurityException, IOException {
+    public synchronized ISecurityManagerProvider getSecurityManagerProvider() throws GeneralSecurityException, IOException {
         if (securityManagerProvider == null) {
             securityManagerProvider = CertificateUtil.getInstance().getSecurityManagerProvider(getTrustKeyStoreFile(), 
                                                                                                getKeyStoreFile(), 

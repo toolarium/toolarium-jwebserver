@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -178,5 +179,39 @@ public class ResourceServerConfigurationTest {
         ResourceServerConfiguration config = new ResourceServerConfiguration();
         assertEquals(config, config);
         assertNotEquals(null, config);
+    }
+
+
+    /**
+     * Test setDirectory with an absolute path sets isLocalDirectory to false.
+     */
+    @Test void testSetDirectoryAbsolutePathIsNotLocalDirectory() {
+        ResourceServerConfiguration config = new ResourceServerConfiguration();
+        config.setDirectory("/var/www/html", Boolean.FALSE);
+        assertEquals("/var/www/html", config.getDirectory());
+        assertFalse(config.isLocalDirectory());
+    }
+
+
+    /**
+     * Test setDirectory(String) with null is a no-op.
+     */
+    @Test void testSetDirectoryNullIsNoOp() {
+        ResourceServerConfiguration config = new ResourceServerConfiguration();
+        config.setDirectory(null);
+        assertEquals(".", config.getDirectory());
+    }
+
+
+    /**
+     * Test toString contains the expected field names.
+     */
+    @Test void testToString() {
+        ResourceServerConfiguration config = new ResourceServerConfiguration();
+        String result = config.toString();
+        assertNotNull(result);
+        assertTrue(result.contains("directory=."));
+        assertTrue(result.contains("isLocalDirectory=true"));
+        assertTrue(result.contains("directoryListingEnabled=false"));
     }
 }

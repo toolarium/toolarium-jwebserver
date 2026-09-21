@@ -32,6 +32,30 @@ public class ProxyServerConfigurationTest {
         assertEquals(30000, config.getMaxRequestTime());
         assertEquals(20, config.getConnectionsPerThread());
         assertNull(config.getProxyHostNames());
+        assertTrue(config.proxySslFallback());
+    }
+
+
+    /**
+     * Test proxySslFallback setter.
+     */
+    @Test void testSetProxySslFallback() {
+        ProxyServerConfiguration config = new ProxyServerConfiguration();
+        config.setProxySslFallback(Boolean.FALSE);
+        assertFalse(config.proxySslFallback());
+
+        config.setProxySslFallback(Boolean.TRUE);
+        assertTrue(config.proxySslFallback());
+    }
+
+
+    /**
+     * Test null proxySslFallback is a no-op.
+     */
+    @Test void testSetProxySslFallbackNullIsNoOp() {
+        ProxyServerConfiguration config = new ProxyServerConfiguration();
+        config.setProxySslFallback(null);
+        assertTrue(config.proxySslFallback());
     }
 
 
@@ -138,5 +162,27 @@ public class ProxyServerConfigurationTest {
 
         configOne.setMaxRequestTime(99999);
         assertNotEquals(configOne, configTwo);
+    }
+
+
+    /**
+     * Test proxySslFallback is included in equals and hashCode.
+     */
+    @Test void testEqualsWithDifferentProxySslFallback() {
+        ProxyServerConfiguration configOne = new ProxyServerConfiguration();
+        ProxyServerConfiguration configTwo = new ProxyServerConfiguration();
+        configOne.setProxySslFallback(Boolean.FALSE);
+        assertNotEquals(configOne, configTwo);
+        assertNotEquals(configOne.hashCode(), configTwo.hashCode());
+    }
+
+
+    /**
+     * Test toString contains proxySslFallback field.
+     */
+    @Test void testToStringContainsProxySslFallback() {
+        ProxyServerConfiguration config = new ProxyServerConfiguration();
+        String result = config.toString();
+        assertTrue(result.contains("proxySslFallback=true"));
     }
 }

@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.github.toolarium.jwebserver.handler.auth.MemoryIdentityManager;
 import io.undertow.security.idm.Account;
+import io.undertow.security.idm.Credential;
 import io.undertow.security.idm.PasswordCredential;
 import java.util.HashMap;
 import java.util.Map;
@@ -107,5 +108,33 @@ public class MemoryIdentityManagerTest {
         // re-verify an existing account
         Account reVerified = manager.verify(account);
         assertNotNull(reVerified);
+    }
+
+
+    /**
+     * Test that verify(Credential) always returns null (token-based flow is unsupported).
+     */
+    @Test void testVerifyCredentialOnlyAlwaysNull() {
+        Map<String, char[]> users = new HashMap<>();
+        users.put(TEST_USER, TEST_PASS.toCharArray());
+        MemoryIdentityManager manager = new MemoryIdentityManager(users);
+
+        // verify(Credential) without an id always returns null regardless of credential type
+        assertNull(manager.verify((Credential) new PasswordCredential(TEST_PASS.toCharArray())));
+    }
+
+
+    /**
+     * Test that a non-PasswordCredential is rejected even for a known user.
+     */
+    @Test void testVerifyWithNonPasswordCredentialReturnsNull() {
+        Map<String, char[]> users = new HashMap<>();
+        users.put(TEST_USER, TEST_PASS.toCharArray());
+        MemoryIdentityManager manager = new MemoryIdentityManager(users);
+
+        // anonymous Credential subtype that is not a PasswordCredential
+        Credential nonPassword = new Credential() { };
+
+        assertNull(manager.verify(TEST_USER, nonPassword));
     }
 }
