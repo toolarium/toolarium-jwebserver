@@ -55,7 +55,7 @@ compileJava {
 dependencies {
 
     // undertow web server
-    implementation 'io.undertow:undertow-core:2.3.24.Final'
+    implementation 'io.undertow:undertow-core:2.3.25.Final'
 
     // certificate utils    
     implementation "com.github.toolarium:toolarium-common:1.1.0"
